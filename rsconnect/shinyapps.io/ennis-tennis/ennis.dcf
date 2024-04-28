@@ -1,0 +1,10 @@
+name: ennis
+title:
+username: ennis-tennis
+account: ennis-tennis
+server: shinyapps.io
+hostUrl: https://api.shinyapps.io/v1
+appId: 11880575
+bundleId: 8549786
+url: https://ennis-tennis.shinyapps.io/ennis/
+version: 1

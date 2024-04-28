@@ -1,0 +1,10 @@
+name: tennis_app_temp
+title:
+username: ennis-tennis
+account: ennis-tennis
+server: shinyapps.io
+hostUrl: https://api.shinyapps.io/v1
+appId: 11880561
+bundleId: 8549779
+url: https://ennis-tennis.shinyapps.io/tennis_app_temp/
+version: 1
