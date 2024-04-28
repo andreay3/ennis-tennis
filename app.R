@@ -9,8 +9,9 @@ server_rally <- read.csv("server_rally.csv")
 returner_rally <- read.csv("returner_rally.csv")
 
 ui <- fluidPage(
-  fluidRow(h1("Using Server Advantage to Assess Tennis Skill"),
+  fluidRow(h1("Measuring ''Advantage'' to Assess Tennis Skill Among ATP Players"),
            align = "center"),
+  fluidRow(h4("On serve, players try to preserve advantage. On return, they pick it apart.", align = "center")),
   tags$head(
     tags$style(HTML("
       .container-fluid {
@@ -104,7 +105,14 @@ ui <- fluidPage(
     column(6,
            plotOutput("rally_comp_returners")
     )
-  )
+  ),
+  fluidRow(
+           column(12,
+                  h4("Last updated 4/28/2024."),
+                  p("Pt-by-pt data retrieved from the", a("Match Charting Project", href="https://github.com/JeffSackmann/tennis_MatchChartingProject", target="_blank"), "and current rankings scraped from ATPTour."),
+                  p(a("License", href="https://creativecommons.org/licenses/by-nc-sa/4.0/", target="_blank")),
+                  align = "center"
+                  ))
 )
 
 server <- function(input, output) {
@@ -309,7 +317,7 @@ server <- function(input, output) {
       }
       
       # Add a legend to the plot
-      legend("topright", 
+      legend("bottomright", 
              legend = input$name_rally_comp, 
              col = colors, 
              lty = 1,  # Line type, 1 for solid
