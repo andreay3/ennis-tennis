@@ -9,7 +9,8 @@ server_rally <- read.csv("server_rally.csv")
 returner_rally <- read.csv("returner_rally.csv")
 
 ui <- fluidPage(
-  h1("Using Server Advantage to Assess Tennis Skill"),
+  fluidRow(h1("Using Server Advantage to Assess Tennis Skill"),
+           align = "center"),
   tags$head(
     tags$style(HTML("
       .container-fluid {
@@ -18,42 +19,51 @@ ui <- fluidPage(
       }
     "))
   ),
-  titlePanel("Ranking Players & Efficient Frontier"),
   fluidRow(
+    titlePanel("Ranking Players & Efficient Frontier"),
+    align = "center"
+  ),
+  fluidRow(
+    column(4),
     column(4,
            selectInput("total_pts",
-                       "Filter for total points played greater than:",
+                       "Filter Total Pts Greater Than:",
                        c("All",
                          "1000",
                          "3000",
                          "10000",
-                         "Custom")),
+                         "Custom"),
+                       selected = "3000"
+                       ),
            conditionalPanel(
              condition = "input.total_pts == 'Custom'",
              textInput("custom_value", "Enter custom value:")
            )
            ),
+    align = "center"
   ),
   DT::dataTableOutput("table"),
   
   fluidRow(style = "padding-bottom: 20px", column(12)),
   
   fluidRow(
-    column(3),
+    column(2),
     column(4,
            ggvisOutput("plot1")
     )
   ),
   
   fluidRow(
-    titlePanel("Player Improvement over Time")
+    titlePanel("Player Improvement Over Time"),
+    align = "center"
   ),
-  fluidRow(
+  fluidRow(column(4),
     column(4,
-           selectInput("name_player_improvement", "Player name:",
+           selectInput("name_player_improvement", "Player Name:",
                        choices = union(names(server_improvement), names(returner_improvement)),
                        selected = "Novak Djokovic"
-           )
+           ),
+           align = "center"
            )
   ),
   fluidRow(
@@ -66,18 +76,25 @@ ui <- fluidPage(
   ),
   
   fluidRow(
-    titlePanel("Rally Strength Comparison")
+    titlePanel("Rally Strength Comparison"),
+    align = "center"
   ),
-  fluidRow(
-    column(4,
-           selectInput("name_rally_comp", "Player name(s):",
-                       choices = union(unique(server_rally$name), unique(returner_rally$name)),
-                       multiple = TRUE,
-                       selected = c("Novak Djokovic", "Sebastian Baez", "John Isner")
-           ),
-           numericInput("xlim_max", "Max rally count:", 
-                        value = 12, min = 1, max = 40
-           )
+  fluidRow(column(2),
+           fluidRow(
+             column(4,
+                    selectInput("name_rally_comp", "Player Name(s):",
+                                choices = union(unique(server_rally$name), unique(returner_rally$name)),
+                                multiple = TRUE,
+                                selected = c("Novak Djokovic", "Sebastian Baez", "John Isner")
+                    ),
+                    align = "center"
+             ),
+             column(4,
+                    numericInput("xlim_max", "Max Rally Count:", 
+                                 value = 10, min = 1, max = 40
+                    ),
+                    align = "center"
+             )
            )
   ),
   fluidRow(
@@ -166,7 +183,7 @@ server <- function(input, output) {
              type = "o", # or "l" for just lines
              xlab = "Year", 
              ylab = "sa_serving_total", 
-             main = paste("Serving improvement for", input$name_player_improvement),
+             main = paste("Serving Improvement for", input$name_player_improvement),
              col = "blue",
              lwd = 2) # line width
       }
@@ -183,7 +200,7 @@ server <- function(input, output) {
              type = "o", # or "l" for just lines
              xlab = "Year", 
              ylab = "sa_returning_total", 
-             main = paste("Returning improvement for", input$name_player_improvement),
+             main = paste("Returning Improvement for", input$name_player_improvement),
              col = "red",
              lwd = 2) # line width
       }
@@ -197,43 +214,53 @@ server <- function(input, output) {
         return()
       }
       
-      hold <- TRUE  # Variable to hold the plot for multiple lines
-      colors <- rainbow(length(input$name_rally_comp))
-      for (player in input$name_rally_comp) {
-        filtered_data <- subset(server_rally, name == player)
-        
-        if (is.null(filtered_data) || nrow(filtered_data) == 0) {
-          next  # Skip this iteration if data is empty
-        }
-        
-        if (hold) {
-          plot(filtered_data$rallyCount, 
-               filtered_data$sa_scaled,
-               type = "o",  # or "l" for just lines
-               xlab = "Rally Count", 
-               ylab = "sa_serving",
-               xlim = c(0, input$xlim_max),  # adjust as needed
-               ylim = range(server_rally$sa_scaled, na.rm = TRUE),  # Set dynamic ylim
-               main = "Rally strength on serve",
-               col = colors[which(input$name_rally_comp == player)],
-               lwd = 2)  # line width
-          hold <- FALSE  # Subsequent plots should add to this
-        } else {
-          lines(filtered_data$rallyCount, 
-                filtered_data$sa_scaled,
-                type = "o",  # or "l"
-                col = colors[which(input$name_rally_comp == player)],
-                lwd = 2)
-        }
+      # Filter data for all selected players
+      filtered_data <- server_rally[server_rally$name %in% input$name_rally_comp, ]
+      
+      if (nrow(filtered_data) == 0) {
+        plot.new()
+        text(0.5, 0.5, "No data available for the selected players.", cex = 1.5)
+        return()
       }
       
-      legend("topright",  # Legend position
-             legend = input$name_rally_comp,  # Names of the players
-             col = colors,  # Colors used in the plot
+      # Define colors and ylim for the plot
+      colors <- rainbow(length(input$name_rally_comp))
+      ylim_all <- range(filtered_data$sa_scaled, na.rm = TRUE)
+      
+      # Initialize the plot with the first player's data to set axes and main title
+      first_player <- filtered_data$name[1]
+      first_player_data <- subset(filtered_data, name == first_player)
+      
+      plot(first_player_data$rallyCount,
+           first_player_data$sa_scaled,
+           type = "o",
+           xlab = "Rally Count",
+           ylab = "sa_serving",
+           xlim = c(0, input$xlim_max),
+           ylim = ylim_all,
+           main = "Rally Strength on Serve",
+           col = colors[which(input$name_rally_comp == first_player)],
+           lwd = 2)
+      
+      # Add lines for the remaining players
+      for (player in input$name_rally_comp[-1]) {  # Skip the first already plotted player
+        player_data <- subset(filtered_data, name == player)
+        lines(player_data$rallyCount,
+              player_data$sa_scaled,
+              type = "o",
+              col = colors[which(input$name_rally_comp == player)],
+              lwd = 2)
+      }
+      
+      # Add a legend to the plot
+      legend("topright", 
+             legend = input$name_rally_comp, 
+             col = colors, 
              lty = 1,  # Line type, 1 for solid
              lwd = 2,  # Line width
              pch = 20)  # Type of point
     })
+    
     
     output$rally_comp_returners <- renderPlot({
       if (length(input$name_rally_comp) == 0) {
@@ -242,39 +269,49 @@ server <- function(input, output) {
         return()
       }
       
-      hold <- TRUE  # Variable to hold the plot for multiple lines
-      colors <- rainbow(length(input$name_rally_comp))
-      for (player in input$name_rally_comp) {
-        filtered_data <- subset(returner_rally, name == player)
-        
-        if (is.null(filtered_data) || nrow(filtered_data) == 0) {
-          next  # Skip this iteration if data is empty
-        }
-        
-        if (hold) {
-          plot(filtered_data$rallyCount, 
-               -filtered_data$sa_scaled,
-               type = "o",  # or "l" for just lines
-               xlab = "Rally Count", 
-               ylab = "sa_returning",
-               xlim = c(0, input$xlim_max),  # adjust as needed
-               ylim = range(returner_rally$sa_scaled, na.rm = TRUE),  # Set dynamic ylim
-               main = "Rally strength on return",
-               col = colors[which(input$name_rally_comp == player)],
-               lwd = 2)  # line width
-          hold <- FALSE  # Subsequent plots should add to this
-        } else {
-          lines(filtered_data$rallyCount, 
-                -filtered_data$sa_scaled,
-                type = "o",  # or "l"
-                col = colors[which(input$name_rally_comp == player)],
-                lwd = 2)
-        }
+      # Filter data for all selected players
+      filtered_data <- returner_rally[returner_rally$name %in% input$name_rally_comp, ]
+      filtered_data$sa_scaled <- -filtered_data$sa_scaled
+      
+      if (nrow(filtered_data) == 0) {
+        plot.new()
+        text(0.5, 0.5, "No data available for the selected players.", cex = 1.5)
+        return()
       }
       
-      legend("topright",  # Legend position
-             legend = input$name_rally_comp,  # Names of the players
-             col = colors,  # Colors used in the plot
+      # Define colors and ylim for the plot
+      colors <- rainbow(length(input$name_rally_comp))
+      ylim_all <- range(filtered_data$sa_scaled, na.rm = TRUE)
+      
+      # Initialize the plot with the first player's data to set axes and main title
+      first_player <- filtered_data$name[1]
+      first_player_data <- subset(filtered_data, name == first_player)
+      
+      plot(first_player_data$rallyCount,
+           first_player_data$sa_scaled,
+           type = "o",
+           xlab = "Rally Count",
+           ylab = "sa_returning",
+           xlim = c(0, input$xlim_max),
+           ylim = ylim_all,
+           main = "Rally Strength on Return",
+           col = colors[which(input$name_rally_comp == first_player)],
+           lwd = 2)
+      
+      # Add lines for the remaining players
+      for (player in input$name_rally_comp[-1]) {  # Skip the first already plotted player
+        player_data <- subset(filtered_data, name == player)
+        lines(player_data$rallyCount,
+              player_data$sa_scaled,
+              type = "o",
+              col = colors[which(input$name_rally_comp == player)],
+              lwd = 2)
+      }
+      
+      # Add a legend to the plot
+      legend("topright", 
+             legend = input$name_rally_comp, 
+             col = colors, 
              lty = 1,  # Line type, 1 for solid
              lwd = 2,  # Line width
              pch = 20)  # Type of point

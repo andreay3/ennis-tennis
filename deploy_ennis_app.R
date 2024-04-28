@@ -7,4 +7,4 @@ setwd("C:/Users/andreay/OneDrive - PennO365/SPR24/STAT 401/Tennis/ennis")
 
 rsconnect::setAccountInfo(name='ennis-tennis', token='A3FEF2E62E8973800934BB3ED8DEDD2F', secret='rHOcnDokBcVkEZthGC/2bQDqwC6YCD5XNq4RTEt0')
 
-deployApp(appDir = ".", appName = "ennis_app", launch.browser = TRUE)
+deployApp(appDir = ".", appName = "ennis", launch.browser = TRUE)
