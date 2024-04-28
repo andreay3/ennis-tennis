@@ -21,11 +21,11 @@ ui <- fluidPage(
     "))
   ),
   fluidRow(
-    titlePanel("Ranking Players & Efficient Frontier"),
+    titlePanel("Ranking Players & Efficient Frontier (All-Time)"),
     align = "center"
   ),
   fluidRow(
-    column(4),
+    column(2),
     column(4,
            selectInput("total_pts",
                        "Filter Total Pts Greater Than:",
@@ -41,6 +41,14 @@ ui <- fluidPage(
              textInput("custom_value", "Enter custom value:")
            )
            ),
+    column(4,
+           selectInput("color_code",
+                       "Color Code With:",
+                       c("ATP Rank",
+                         "ATP Points"),
+                       selected = "ATP Rank"
+           )
+           ),
     align = "center"
   ),
   DT::dataTableOutput("table"),
@@ -48,9 +56,9 @@ ui <- fluidPage(
   fluidRow(style = "padding-bottom: 20px", column(12)),
   
   fluidRow(
-    column(2),
-    column(4,
-           ggvisOutput("plot1")
+    column(12,
+           ggvisOutput("plot1"),
+           align="center"
     )
   ),
   
@@ -69,11 +77,11 @@ ui <- fluidPage(
   ),
   fluidRow(
     column(6,
-           plotOutput("server_improvement")
+           plotOutput("combined_improvement")
            ),
     column(6,
-           plotOutput("returner_improvement")
-           )
+           plotOutput("net_improvement")
+    )
   ),
   
   fluidRow(
@@ -91,7 +99,7 @@ ui <- fluidPage(
                     align = "center"
              ),
              column(4,
-                    numericInput("xlim_max", "Max Rally Count:", 
+                    numericInput("xlim_max", "Max Rally Length:", 
                                  value = 10, min = 1, max = 40
                     ),
                     align = "center"
@@ -108,9 +116,9 @@ ui <- fluidPage(
   ),
   fluidRow(
            column(12,
-                  h4("Last updated 4/28/2024."),
-                  p("Pt-by-pt data retrieved from the", a("Match Charting Project", href="https://github.com/JeffSackmann/tennis_MatchChartingProject", target="_blank"), "and current rankings scraped from ATPTour."),
-                  p(a("License", href="https://creativecommons.org/licenses/by-nc-sa/4.0/", target="_blank")),
+                  h4("Last updated 4/28/2024"),
+                  p("Pt-by-pt data retrieved from the", a("Match Charting Project", href="https://github.com/JeffSackmann/tennis_MatchChartingProject", target="_blank"), "and current rankings scraped from ATPTour"),
+                  p(a("License", href="https://creativecommons.org/licenses/by-nc-sa/4.0/", target="_blank"), "- App design inspired by", a("gridwar.xyz", href="https://gridwar.xyz/", target="_blank")),
                   align = "center"
                   ))
 )
@@ -143,35 +151,54 @@ server <- function(input, output) {
       if (is.null(x)) return (NULL)
       if (is.null(x$player_name)) return (NULL)
       
-      # Pick out the player with this player_name
       player <- data[data$player_name == x$player_name, ]
       
-      paste0("<b>", player$player_name, "</b><br>",
-             "Net_sa_skill: ", player$net_sa_skill, "<br>",
-             "Total_pts: ", format(player$total_pts, big.mark=",", scientific=FALSE)
-      )
+      tooltip_content <- paste0("<b>", player$player_name, "</b><br>",
+                                "Net Advantage: ", player$net_adv, "<br>",
+                                "Total Pts: ", format(player$total_pts, big.mark=",", scientific=FALSE))
+      
+      if (!is.na(player$ATP_rank) && !is.na(player$ATP_pts)) {
+        atp_info <- paste0("<br>ATP Rank (Pts): ", player$ATP_rank, " (", format(player$ATP_pts, big.mark=",", scientific=FALSE), ")")
+        tooltip_content <- paste0(tooltip_content, atp_info)
+      }
+      
+      return(tooltip_content)
     }
     
     vis <- reactive({
       data <- filtered_data()
-      
+
       # Labels for axes
-      xvar_name <- "sa_server_total"
-      yvar_name <- "sa_returner_total"
-      
-      xvar <- as.numeric(data$sa_server_total)
-      yvar <- as.numeric(data$sa_returner_total)
-      
-      data %>% 
-        ggvis(x = ~xvar, y = ~yvar) %>% 
+      xvar_name <- "Adv on Serve"
+      yvar_name <- "Adv on Return"
+
+      xvar <- as.numeric(data$adv_serving)
+      yvar <- as.numeric(data$adv_returning)
+
+      # color_code <- input$color_code
+      # 
+      # if (color_code == "ATP Rank") {
+      #   color_code_column <- "ATP_rank"
+      #   color_scale <- scale_numeric("fill", domain = c(min(data$ATP_rank, na.rm = TRUE),
+      #                                                   max(data$ATP_rank, na.rm = TRUE)),
+      #                                range = c("blue", "red"))
+      # } else if (color_code == "ATP Points") {
+      #   color_code_column <- "ATP_pts"
+      #   color_scale <- scale_numeric("fill", domain = c(min(data$ATP_pts, na.rm = TRUE),
+      #                                                   max(data$ATP_pts, na.rm = TRUE)),
+      #                                range = c("blue", "red"))
+      # }
+
+      data %>%
+        ggvis(x = ~xvar, y = ~yvar) %>%
         layer_points(size := 50, size.hover := 200,
                      fill := "black",
                      fillOpacity := 0.2, fillOpacity.hover := 0.5,
-                     #stroke = ~has_oscar,
                      key := ~player_name) %>%
         add_tooltip(player_tooltip, "hover") %>%
         add_axis("x", title = xvar_name) %>%
         add_axis("y", title = yvar_name) %>%
+        # color_scale %>%
         #add_legend("stroke", title = "Won Oscar", values = c("Yes", "No")) %>%
         #scale_nominal("stroke", domain = c("Yes", "No"),
         #range = c("orange", "#aaa")) %>%
@@ -181,37 +208,63 @@ server <- function(input, output) {
     vis %>% bind_shiny("plot1")
     
     ##### Player improvements line charts #####
-    output$server_improvement <- renderPlot({
-      if (is.null(server_improvement[[input$name_player_improvement]]) || nrow(server_improvement[[input$name_player_improvement]]) == 0) {
-        plot.new()
-        text(0.5, 0.5, "No data available for serving improvement", cex = 1.5)
-      } else {
-        plot(server_improvement[[input$name_player_improvement]]$Year, 
-             server_improvement[[input$name_player_improvement]]$sa_server_total,
-             type = "o", # or "l" for just lines
-             xlab = "Year", 
-             ylab = "sa_serving_total", 
-             main = paste("Serving Improvement for", input$name_player_improvement),
-             col = "blue",
-             lwd = 2) # line width
-      }
+    output$combined_improvement <- renderPlot({
+      # Plot for server improvement
+      plot(server_improvement[[input$name_player_improvement]]$Year, 
+           server_improvement[[input$name_player_improvement]]$sa_server_total,
+           type = "o", 
+           xlab = "Year", 
+           ylab = "Adv on Serve", 
+           main = paste("Improvement on Serve/Return for", input$name_player_improvement),
+           col = "blue",
+           lwd = 2, # line width
+           ylim = range(c(server_improvement[[input$name_player_improvement]]$sa_server_total)))
+      
+      # Adding a secondary y-axis for returner improvement
+      par(new = TRUE)
+      plot(returner_improvement[[input$name_player_improvement]]$Year, 
+           returner_improvement[[input$name_player_improvement]]$sa_returner_total,
+           type = "o", 
+           xlab = "", 
+           ylab = "",
+           axes = FALSE,
+           lty = 1, # line type
+           col = "red",
+           lwd = 2) # line width
+      
+      # Adding right-side y-axis
+      axis(side = 4, at = pretty(returner_improvement[[input$name_player_improvement]]$sa_returner_total))
+      mtext("Adv on Return", side = 4, line = -1.5)
+      
+      legend("bottomright", 
+             legend = c("adv_serving", "adv_returning"),
+             col = c("blue", "red"), 
+             lty = 1:1, 
+             lwd = 2)
+      grid(nx = NULL, ny = NULL, col = "gray", lty = "dotted")
     })
     
-    output$returner_improvement <- renderPlot({
-      if (is.null(returner_improvement[[input$name_player_improvement]]) || nrow(returner_improvement[[input$name_player_improvement]]) == 0) {
-        plot.new()
-        text(0.5, 0.5, "No data available for returning improvement", cex = 1.5)
-      } else {
-        # Plotting as a line chart
-        plot(returner_improvement[[input$name_player_improvement]]$Year, 
-             returner_improvement[[input$name_player_improvement]]$sa_returner_total,
-             type = "o", # or "l" for just lines
-             xlab = "Year", 
-             ylab = "sa_returning_total", 
-             main = paste("Returning Improvement for", input$name_player_improvement),
-             col = "red",
-             lwd = 2) # line width
-      }
+    output$net_improvement <- renderPlot({
+      server_df <- server_improvement[[input$name_player_improvement]]
+      returner_df <- returner_improvement[[input$name_player_improvement]]
+      
+      # Merge the data frames by 'Year'
+      merged_df <- merge(server_df, returner_df, by = "Year", all = FALSE) # all = FALSE ensures only matching years are considered
+      
+      # Calculate the sum of sa_server_total and sa_returner_total
+      merged_df$net_improvement <- with(merged_df, sa_server_total + sa_returner_total)
+      
+      plot(merged_df$Year,
+           merged_df$net_improvement,
+           type = "o", # or "l" for just lines
+           xlab = "Year",
+           ylab = "Net Advantage",
+           main = paste("Net Improvement for", input$name_player_improvement),
+           col = "purple",
+           lwd = 2) # line width
+      
+      # Add a grid for better visibility
+      grid(nx = NULL, ny = NULL, col = "gray", lty = "dotted")
     })
     
     ##### Rally strength comparison line charts #####
@@ -242,8 +295,8 @@ server <- function(input, output) {
       plot(first_player_data$rallyCount,
            first_player_data$sa_scaled,
            type = "o",
-           xlab = "Rally Count",
-           ylab = "sa_serving",
+           xlab = "Shot # of Rally",
+           ylab = "Adv on Serve",
            xlim = c(0, input$xlim_max),
            ylim = ylim_all,
            main = "Rally Strength on Serve",
@@ -267,6 +320,7 @@ server <- function(input, output) {
              lty = 1,  # Line type, 1 for solid
              lwd = 2,  # Line width
              pch = 20)  # Type of point
+      grid(nx = NULL, ny = NULL, col = "gray", lty = "dotted")
     })
     
     
@@ -298,8 +352,8 @@ server <- function(input, output) {
       plot(first_player_data$rallyCount,
            first_player_data$sa_scaled,
            type = "o",
-           xlab = "Rally Count",
-           ylab = "sa_returning",
+           xlab = "Shot # of Rally",
+           ylab = "Adv on Return",
            xlim = c(0, input$xlim_max),
            ylim = ylim_all,
            main = "Rally Strength on Return",
@@ -323,6 +377,7 @@ server <- function(input, output) {
              lty = 1,  # Line type, 1 for solid
              lwd = 2,  # Line width
              pch = 20)  # Type of point
+      grid(nx = NULL, ny = NULL, col = "gray", lty = "dotted")
     })
     
   }))
