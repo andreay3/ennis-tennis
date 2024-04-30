@@ -42,11 +42,13 @@ ui <- fluidPage(
            )
            ),
     column(4,
-           selectInput("color_code",
-                       "Color Code With:",
-                       c("ATP Rank",
-                         "ATP Points"),
-                       selected = "ATP Rank"
+           selectInput("plot_players",
+                       "Plot the Following Players:",
+                       c("All",
+                         "In Current ATP Top 100",
+                         "In Career ATP Serve Leaderboard Top 100",
+                         "In Career ATP Return Leaderboard Top 100"),
+                       selected = "All-Time"
            )
            ),
     align = "center"
@@ -116,8 +118,8 @@ ui <- fluidPage(
   ),
   fluidRow(
            column(12,
-                  h4("Last updated 4/28/2024"),
-                  p("Pt-by-pt data retrieved from the", a("Match Charting Project", href="https://github.com/JeffSackmann/tennis_MatchChartingProject", target="_blank"), "and current rankings scraped from ATPTour"),
+                  h4("Last updated 4/30/2024"),
+                  p("Historical point-by-point data retrieved from the", a("Match Charting Project", href="https://github.com/JeffSackmann/tennis_MatchChartingProject", target="_blank"), "and current rankings/ratings scraped from ATPTour"),
                   p(a("License", href="https://creativecommons.org/licenses/by-nc-sa/4.0/", target="_blank"), "- App design inspired by", a("gridwar.xyz", href="https://gridwar.xyz/", target="_blank")),
                   align = "center"
                   ))
@@ -172,28 +174,30 @@ server <- function(input, output) {
       xvar_name <- "Adv on Serve"
       yvar_name <- "Adv on Return"
 
-      xvar <- as.numeric(data$adv_serving)
-      yvar <- as.numeric(data$adv_returning)
-
-      # color_code <- input$color_code
-      # 
-      # if (color_code == "ATP Rank") {
-      #   color_code_column <- "ATP_rank"
-      #   color_scale <- scale_numeric("fill", domain = c(min(data$ATP_rank, na.rm = TRUE),
-      #                                                   max(data$ATP_rank, na.rm = TRUE)),
-      #                                range = c("blue", "red"))
-      # } else if (color_code == "ATP Points") {
-      #   color_code_column <- "ATP_pts"
-      #   color_scale <- scale_numeric("fill", domain = c(min(data$ATP_pts, na.rm = TRUE),
-      #                                                   max(data$ATP_pts, na.rm = TRUE)),
-      #                                range = c("blue", "red"))
-      # }
+      if (input$plot_players == "All") {
+        data$rank_or_rating <- 0
+        color_range <- c("grey", "grey")
+      } else if (input$plot_players == "In Current ATP Top 100") {
+        data <- data %>% filter(!is.na(ATP_rank))
+        data$rank_or_rating <- data$ATP_rank
+        color_range <- c("blue", "red")
+      } else if (input$plot_players == "In Career ATP Serve Leaderboard Top 100") {
+        data <- data %>% filter(!is.na(serve_rating))
+        data$rank_or_rating <- data$serve_rating
+        color_range <- c("red", "blue")
+      } else if (input$plot_players == "In Career ATP Return Leaderboard Top 100") {
+        data <- data %>% filter(!is.na(return_rating))
+        data$rank_or_rating <- data$return_rating
+        color_range <- c("red", "blue")
+      }
+      
+      xvar <- as.numeric(data$adv_serv)
+      yvar <- as.numeric(data$adv_ret)
 
       data %>%
-        ggvis(x = ~xvar, y = ~yvar) %>%
+        ggvis(x = ~xvar, y = ~yvar, fill = ~rank_or_rating) %>%
         layer_points(size := 50, size.hover := 200,
-                     fill := "black",
-                     fillOpacity := 0.2, fillOpacity.hover := 0.5,
+                     fillOpacity := 0.7, fillOpacity.hover := 0.9,
                      key := ~player_name) %>%
         add_tooltip(player_tooltip, "hover") %>%
         add_axis("x", title = xvar_name) %>%
@@ -202,7 +206,9 @@ server <- function(input, output) {
         #add_legend("stroke", title = "Won Oscar", values = c("Yes", "No")) %>%
         #scale_nominal("stroke", domain = c("Yes", "No"),
         #range = c("orange", "#aaa")) %>%
-        set_options(width = 500, height = 400)
+        set_options(width = 600, height = 400) %>%
+        scale_numeric("fill", domain = c(min(data$rank_or_rating), max(data$rank_or_rating)), range = color_range)
+
     })
     
     vis %>% bind_shiny("plot1")
@@ -237,7 +243,7 @@ server <- function(input, output) {
       mtext("Adv on Return", side = 4, line = -1.5)
       
       legend("bottomright", 
-             legend = c("adv_serving", "adv_returning"),
+             legend = c("adv_serv", "adv_ret"),
              col = c("blue", "red"), 
              lty = 1:1, 
              lwd = 2)

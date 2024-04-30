@@ -3,7 +3,7 @@
 #rsconnect::showLogs()
 Sys.setenv(LANG = "en")
 library(rsconnect)
-setwd("C:/Users/andreay/OneDrive - PennO365/SPR24/STAT 401/Tennis/ennis")
+setwd("C:/Users/andreay/OneDrive - PennO365/SPR24/STAT 401/Tennis/ennis-tennis")
 
 rsconnect::setAccountInfo(name='ennis-tennis', token='A3FEF2E62E8973800934BB3ED8DEDD2F', secret='rHOcnDokBcVkEZthGC/2bQDqwC6YCD5XNq4RTEt0')
 
